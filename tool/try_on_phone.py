@@ -34,7 +34,7 @@ def screen():
     return shell("cat /sdcard/ui.xml", check=False)
 
 
-def wait(what, test, seconds=40):
+def wait(what, test, seconds=90):
     end = time.time() + seconds
     while time.time() < end:
         found = test()
@@ -66,6 +66,10 @@ def main():
     adb("root", check=False)
     adb("wait-for-device")
     shell("settings put global auto_time 0")
+    # A busy emulator's own launcher can hang at first and cover the screen with
+    # a dialog. Our app's hangs still fail the run: see the log check at the end.
+    shell("settings put global hide_error_dialogs 1")
+    shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS", check=False)
     adb("install", "-r", sys.argv[1])
     shell(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-c", check=False)
@@ -80,7 +84,7 @@ def main():
     shot("2-studying")
 
     shell("input keyevent KEYCODE_HOME")
-    wait("a break reminder is planned", lambda: f"ScheduledNotificationReceiver" in shell("dumpsys alarm"))
+    wait("a break reminder is planned", lambda: "ScheduledNotificationReceiver" in shell("dumpsys alarm"))
     later = (int(shell("date +%s")) + 46 * 60) * 1000
     shell(f"cmd alarm set-time {later}")
     wait("the break reminder arrives", lambda: "Time for a break" in shell("dumpsys notification --noredact"))
@@ -103,7 +107,7 @@ def main():
     shot("5-finished")
 
     log = adb("logcat", "-d").decode(errors="replace")
-    bad = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or "Notification problem" in l or
+    bad = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or "Notification problem" in l or f"ANR in {APP}" in l or
            ("E/flutter" in l or " E flutter" in l)]
     if bad:
         print(log)
