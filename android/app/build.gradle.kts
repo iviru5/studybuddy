@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.studybuddy.studybuddy"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications needs it, ahead of Flutter’s default
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
