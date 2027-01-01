@@ -36,11 +36,14 @@ jobs:
       - name: Build the app
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE" ]; then
             export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-            echo "$KEYSTORE" | base64 --decode > "$KEYSTORE_FILE"
+            if ! echo "$KEYSTORE" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE" ||
+               ! keytool -list -keystore "$KEYSTORE_FILE" -storepass studybuddy -alias studybuddy > /dev/null; then
+              echo "::error::The ANDROID_KEYSTORE secret was not pasted in full. Paste it again."
+              exit 1
+            fi
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             echo "::error::The ANDROID_KEYSTORE secret is missing, so phones could not update the app. See the README."
             exit 1

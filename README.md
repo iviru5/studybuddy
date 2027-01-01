@@ -39,6 +39,6 @@ flutter test                               # rules, database and screens
 flutter test tool/screenshots_test.dart    # redraws docs/screens
 ```
 
-GitHub Actions tests every pull request, builds the app and uses it on an emulator. A merge to `main` publishes a release. Releases are signed with the key in the `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD` repository secrets. Phones only accept an update signed with the same key, so if that key is ever replaced, the app has to be uninstalled first.
+GitHub Actions tests every pull request, builds the app and uses it on an emulator. A merge to `main` publishes a release. Releases are signed with the key in the `ANDROID_KEYSTORE` repository secret, a keystore file as base64. Phones only accept an update signed with the same key, so if that key is ever replaced, the app has to be uninstalled first.
 
 The lettering is [Klee One](https://github.com/fontworks-fonts/Klee), under the SIL Open Font License. The sounds and drawings were made for this app.

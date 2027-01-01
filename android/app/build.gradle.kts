@@ -30,14 +30,15 @@ android {
     }
 
     // Updates only install over the app when they are signed with the same key.
+    // The key file itself is the secret, so its password is not.
     // GitHub Actions supplies it; a build on your own computer uses the debug key.
     val keystore = System.getenv("KEYSTORE_FILE")
     if (keystore != null) {
         signingConfigs.create("release") {
             storeFile = file(keystore)
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            storePassword = "studybuddy"
             keyAlias = "studybuddy"
-            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            keyPassword = "studybuddy"
         }
     }
 
