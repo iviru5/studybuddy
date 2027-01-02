@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/catalog.dart';
 import '../logic/app_state.dart';
 import '../logic/points.dart';
 import '../services/sounds.dart';
@@ -64,97 +65,119 @@ class _SettingsPageState extends State<SettingsPage> {
       listenable: app,
       builder: (context, _) => Scaffold(
         appBar: AppBar(title: const Text('Settings')),
-        body: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            SwitchListTile(
-              contentPadding: inset,
-              title: Text('Background sound', style: title),
-              subtitle: Text('Plays while the timer runs', style: small),
-              value: app.soundOn,
-              onChanged: (on) => app.setSound(on: on),
-            ),
-            if (app.soundOn) ...[
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              ListTile(
+                contentPadding: inset,
+                title: Text('Motivational lines', style: title),
+                subtitle: Text(switch (app.phrases.length) {
+                  0 => 'Write lines for your study buddy to say',
+                  1 => '1 line of yours',
+                  final n => '$n lines of yours',
+                }, style: small),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => open(PhrasesPage(app)),
+              ),
+              header(Slot.view.label),
               Padding(
                 padding: inset,
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    for (final a in Ambience.values)
+                    for (final i in shopItems.where((i) => i.slot == Slot.view))
                       ChoiceChip(
-                        label: Text(a.label),
-                        selected: a == app.ambience,
-                        onSelected: (_) => app.setSound(type: a),
+                        label: Text(i.name),
+                        selected: app.room.contains(i.id),
+                        onSelected: (_) => app.place(i),
                       ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              SwitchListTile(
+                contentPadding: inset,
+                title: Text('Background sound', style: title),
+                subtitle: Text('Plays while the timer runs', style: small),
+                value: app.soundOn,
+                onChanged: (on) => app.setSound(on: on),
+              ),
+              if (app.soundOn) ...[
+                Padding(
+                  padding: inset,
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final a in Ambience.values)
+                        ChoiceChip(
+                          label: Text(a.label),
+                          selected: a == app.ambience,
+                          onSelected: (_) => app.setSound(type: a),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+                  child: Row(
+                    children: [
+                      const Text('Volume'),
+                      Expanded(
+                        child: Slider(
+                          value: app.volume,
+                          semanticFormatterCallback: (v) => '${(v * 100).round()} percent',
+                          onChanged: (v) => app.setSound(level: v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              header('My study hours'),
+              Padding(
+                padding: inset,
+                child: Text(
+                  'Study $windowMinutes minutes in these hours for $windowBonus bonus points. '
+                  'Each day in a row adds $streakStep more, up to ${dailyBonus(longestStreakCounted)}.',
+                  style: small,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('Volume'),
-                    Expanded(
-                      child: Slider(
-                        value: app.volume,
-                        semanticFormatterCallback: (v) => '${(v * 100).round()} percent',
-                        onChanged: (v) => app.setSound(level: v),
-                      ),
-                    ),
+                    OutlinedButton(onPressed: () => _pickTime(true), child: Text(_time(app.window.start))),
+                    const Text('to'),
+                    OutlinedButton(onPressed: () => _pickTime(false), child: Text(_time(app.window.end))),
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
+              ListTile(
+                contentPadding: inset,
+                title: Text('Subjects', style: title),
+                subtitle: Text(
+                  app.subjects.map((s) => s.name).join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: small,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => open(SubjectsPage(app)),
+              ),
+              SwitchListTile(
+                contentPadding: inset,
+                title: Text('Keep the screen on', style: title),
+                subtitle: Text('While the timer runs. Uses more battery', style: small),
+                value: app.keepScreenOn,
+                onChanged: app.setKeepScreenOn,
+              ),
             ],
-            header('My study hours'),
-            Padding(
-              padding: inset,
-              child: Text(
-                'Study $windowMinutes minutes in these hours for $windowBonus bonus points. '
-                'Each day in a row adds $streakStep more, up to ${dailyBonus(longestStreakCounted)}.',
-                style: small,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  OutlinedButton(onPressed: () => _pickTime(true), child: Text(_time(app.window.start))),
-                  const Text('to'),
-                  OutlinedButton(onPressed: () => _pickTime(false), child: Text(_time(app.window.end))),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            ListTile(
-              contentPadding: inset,
-              title: Text('My phrases', style: title),
-              subtitle: Text('Write your own pep talks', style: small),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => open(PhrasesPage(app)),
-            ),
-            ListTile(
-              contentPadding: inset,
-              title: Text('Subjects', style: title),
-              subtitle: Text(
-                app.subjects.map((s) => s.name).join(', '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: small,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => open(SubjectsPage(app)),
-            ),
-            SwitchListTile(
-              contentPadding: inset,
-              title: Text('Keep the screen on', style: title),
-              subtitle: Text('While the timer runs. Uses more battery', style: small),
-              value: app.keepScreenOn,
-              onChanged: app.setKeepScreenOn,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -211,27 +234,29 @@ class _TextsPage extends StatelessWidget {
         onPressed: () => _edit(context),
         child: const Icon(Icons.add),
       ),
-      body: texts().isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(empty, style: Theme.of(context).textTheme.bodyLarge),
-            )
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 96),
-              children: [
-                for (final (id, text) in texts())
-                  ListTile(
-                    contentPadding: const EdgeInsets.only(left: 20, right: 8),
-                    title: Text(text),
-                    onTap: () => _edit(context, id, text),
-                    trailing: IconButton(
-                      tooltip: 'Delete $text',
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () => _delete(context, id, text),
+      body: SafeArea(
+        child: texts().isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(empty, style: Theme.of(context).textTheme.bodyLarge),
+              )
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 96),
+                children: [
+                  for (final (id, text) in texts())
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 20, right: 8),
+                      title: Text(text),
+                      onTap: () => _edit(context, id, text),
+                      trailing: IconButton(
+                        tooltip: 'Delete $text',
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => _delete(context, id, text),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     ),
   );
 }
@@ -243,9 +268,9 @@ class PhrasesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _TextsPage(
     app: app,
-    title: 'My phrases',
-    noun: 'phrase',
-    empty: 'Add a pep talk or a favorite quote, and I’ll say it while you study.',
+    title: 'Motivational lines',
+    noun: 'line',
+    empty: 'Tap + to add a pep talk or a favorite quote. I’ll say it when you start, pause or finish.',
     hint: 'You’ve done harder things than this',
     max: 140,
     texts: () => [for (final p in app.phrases) (p.id, p.text)],

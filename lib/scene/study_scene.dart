@@ -57,10 +57,10 @@ class _StudySceneState extends State<StudyScene> with SingleTickerProviderStateM
   Widget build(BuildContext context) => Semantics(
     image: true,
     label: switch (widget.companion) {
-      Companion.studying => 'Your study companion is writing at her desk',
+      Companion.studying => 'Your study companion is writing at its desk',
       Companion.resting => 'Your study companion is resting',
       Companion.finished => 'Your study companion is smiling and stretching',
-      Companion.idle => 'Your study companion is waiting at her desk',
+      Companion.idle => 'Your study companion is waiting at its desk',
     },
     child: RepaintBoundary(
       child: ValueListenableBuilder(

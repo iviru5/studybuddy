@@ -74,7 +74,7 @@ void main() {
     await settle();
     await save('1-mood');
     await tap(find.text('Calm'));
-    for (final id in ['mug', 'books', 'fairy_lights', 'plant', 'cat', 'hair_bun']) {
+    for (final id in ['mug', 'books', 'fairy_lights', 'plant', 'cat', 'bow_pink']) {
       await t.runAsync(() => app.buy(itemById(id)));
     }
     await t.runAsync(() => app.setTimerSubject(app.subjects[0].id));
@@ -101,29 +101,39 @@ void main() {
     await save('6-finished');
 
     await tap(find.byKey(const Key('points')));
-    await t.ensureVisible(find.byKey(const Key('item-view_stars')));
+    await t.ensureVisible(find.byKey(const Key('item-bow_big')));
     await settle();
-    await tap(find.byKey(const Key('item-view_stars')));
+    await tap(find.byKey(const Key('item-bow_big')));
     await save('7-room');
     await tap(find.byType(BackButton));
     await tap(find.byTooltip('Settings'));
     await tap(find.text('Background sound'));
     await save('8-settings');
+    await tap(find.byType(BackButton));
+    t.view.physicalSize = const Size(1704, 786);
+    await tap(find.text('Start'));
+    await settle(2400);
+    await save('9-sideways');
+    await tap(find.byTooltip('Today’s tasks'));
+    await save('10-sideways-tasks');
+    await t.tapAt(const Offset(840, 380));
+    await settle();
+    await tap(find.byKey(const Key('points')));
+    await save('11-sideways-room');
+    await tap(find.byType(BackButton));
     expect(app.mood, Mood.calm);
 
-    // The app icon: the companion's face, close up
+    // The app icon: the companion, close up
     await t.runAsync(() async {
       final rec = ui.PictureRecorder();
       final c = Canvas(rec);
       c.drawRect(const Rect.fromLTWH(0, 0, 1024, 1024), Paint()..color = const Color(0xFFF0DAD6));
       c.translate(112, 112);
       RoomPainter(
-        room: {...starterRoom}
-          ..remove('hair_down')
-          ..add('hair_bun'),
+        room: starterRoom,
         pose: () => const Pose(smile: .8, pen: 0),
-        headOnly: true,
-        view: const Rect.fromLTWH(115, 80, 130, 130),
+        ghostOnly: true,
+        view: const Rect.fromLTWH(85, 143, 190, 190),
       ).paint(c, const Size(800, 800));
       final png = await (await rec.endRecording().toImage(1024, 1024)).toByteData(format: ui.ImageByteFormat.png);
       File('tool/icon.png').writeAsBytesSync(png!.buffer.asUint8List());

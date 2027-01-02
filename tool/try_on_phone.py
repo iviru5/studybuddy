@@ -99,12 +99,21 @@ def main():
     shot("4-break")
     wait("pausing ends the service", lambda: "isForeground=true" not in shell(f"dumpsys activity services {APP}"))
 
+    # Turning the phone sideways keeps everything in reach
+    shell("settings put system accelerometer_rotation 0")
+    shell("settings put system user_rotation 1")
+    wait("the screen turns sideways", lambda: re.search(r'rotation="1"', screen()))
+    wait("the timer's buttons fit sideways", lambda: find("Keep going") and find("Stop"))
+    time.sleep(1)
+    shot("5-sideways")
+    shell("settings put system user_rotation 0")
+
     # Closing the app and coming back keeps the time
     shell(f"am force-stop {APP}")
     shell(f"am start -W -n {APP}/.MainActivity")
     tap("Stop")
     wait("46 minutes of points", lambda: find(r"(4[5-9]|[5-9]\d) points\. Open the room shop"))
-    shot("5-finished")
+    shot("6-finished")
 
     log = adb("logcat", "-d").decode(errors="replace")
     bad = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or "Notification problem" in l or f"ANR in {APP}" in l or

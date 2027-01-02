@@ -5,7 +5,8 @@ library;
 /// A place in the scene. In a `single` slot, wearing one item replaces another.
 /// In the other slots each item is on or off by itself.
 enum Slot {
-  view('Window view', single: true),
+  view('Outside the window', single: true, inShop: false),
+  bow('Bows', single: true),
   layout('Room layout', single: true),
   decor('Furniture and decor'),
   desk('On the desk'),
@@ -14,9 +15,12 @@ enum Slot {
   hair('Hairstyle', single: true),
   extras('Accessories');
 
-  const Slot(this.label, {this.single = false});
+  const Slot(this.label, {this.single = false, this.inShop = true});
   final String label;
   final bool single;
+
+  /// The others are free, and chosen in Settings.
+  final bool inShop;
 }
 
 class ShopItem {
@@ -31,9 +35,14 @@ class ShopItem {
 
 const shopItems = [
   ShopItem('view_clear', 'Cloudy sky', Slot.view, 0),
-  ShopItem('view_rain', 'Rainy window', Slot.view, 120),
-  ShopItem('view_morning', 'Sunlit morning', Slot.view, 150),
-  ShopItem('view_stars', 'Starry night', Slot.view, 180),
+  ShopItem('view_rain', 'Rainy window', Slot.view, 0),
+  ShopItem('view_morning', 'Sunlit morning', Slot.view, 0),
+  ShopItem('view_stars', 'Starry night', Slot.view, 0),
+
+  ShopItem('bow_none', 'No bow', Slot.bow, 0),
+  ShopItem('bow_pink', 'Two pink bows', Slot.bow, 60),
+  ShopItem('bow_black', 'Two black bows', Slot.bow, 60),
+  ShopItem('bow_big', 'One big bow', Slot.bow, 80),
 
   ShopItem('layout_bed', 'Cozy bed', Slot.layout, 0),
   ShopItem('layout_loft', 'Loft bed', Slot.layout, 500),
@@ -52,11 +61,11 @@ const shopItems = [
   ShopItem('lamp_mushroom', 'Mushroom lamp', Slot.lamp, 100),
   ShopItem('lamp_paper', 'Paper lantern', Slot.lamp, 100),
 
-  ShopItem('outfit_sweater', 'Plain sweater', Slot.outfit, 0),
+  ShopItem('outfit_sweater', 'No outfit', Slot.outfit, 0),
   ShopItem('outfit_cardigan', 'Cardigan', Slot.outfit, 150),
   ShopItem('outfit_hoodie', 'Oversized hoodie', Slot.outfit, 200),
 
-  ShopItem('hair_down', 'Hair down', Slot.hair, 0),
+  ShopItem('hair_down', 'No hair', Slot.hair, 0),
   ShopItem('hair_bun', 'Hair bun', Slot.hair, 100),
 
   ShopItem('glasses', 'Glasses', Slot.extras, 80),
@@ -64,10 +73,18 @@ const shopItems = [
 
 ShopItem itemById(String id) => shopItems.firstWhere((i) => i.id == id);
 
-/// What the room looks like before anything is bought.
+/// What the room looks like before anything is bought: in each single slot,
+/// the first item.
 final Set<String> starterRoom = {
-  for (final i in shopItems)
-    if (i.price == 0) i.id,
+  for (final s in Slot.values)
+    if (s.single) shopItems.firstWhere((i) => i.slot == s).id,
+};
+
+/// A saved [room] may be from before a slot was added. This fills the gaps.
+Set<String> withEverySlot(Set<String> room) => {
+  ...room,
+  for (final id in starterRoom)
+    if (!room.any((r) => itemById(r).slot == itemById(id).slot)) id,
 };
 
 /// The room after tapping [item]: swaps it in, or takes it out again if it is

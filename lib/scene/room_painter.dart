@@ -8,7 +8,7 @@ import 'pose.dart';
 /// Draws the study room in ink. Everything is placed on a [size] canvas and
 /// scaled to fit. [room] holds the ids of the shop items that are out.
 class RoomPainter extends CustomPainter {
-  RoomPainter({required this.room, required this.pose, this.time = 0, this.view, this.headOnly = false});
+  RoomPainter({required this.room, required this.pose, this.time = 0, this.view, this.ghostOnly = false});
 
   static const size = Size(360, 430);
 
@@ -21,8 +21,8 @@ class RoomPainter extends CustomPainter {
   /// The part to show, for shop pictures. Null shows the whole room.
   final Rect? view;
 
-  /// Just the face, for the app icon.
-  final bool headOnly;
+  /// Just the companion, for the app icon.
+  final bool ghostOnly;
 
   double get _t => time;
 
@@ -46,8 +46,8 @@ class RoomPainter extends CustomPainter {
       ..translate(-v.left, -v.top);
     _c = canvas;
     final p = pose();
-    if (headOnly) {
-      _head(p);
+    if (ghostOnly) {
+      _ghost(p, hem: 292);
       canvas.restore();
       return;
     }
@@ -58,16 +58,13 @@ class RoomPainter extends CustomPainter {
     if (_has('plant')) _plant();
     if (_has('fairy_lights')) _lights();
     if (_has('rug')) _rug();
-    _chair(p);
-    _torso(p);
-    final asleep = p.head.dy > 40;
-    if (!asleep) _head(p);
+    _shadow(p);
+    _ghost(p);
     _desk();
-    _deskThings(p);
+    _deskThings();
     _book(p);
-    _arms(p);
-    if (asleep) _head(p);
-    if (p.cup > .5) _cup(p.freeHand + const Offset(-7, -5), held: true);
+    _pen(p);
+    _cup(Offset.lerp(const Offset(262, 274), const Offset(184, 211), p.cup)!, held: p.cup > .05);
     canvas.restore();
   }
 
@@ -398,9 +395,9 @@ class RoomPainter extends CustomPainter {
   }
 
   void _lights() {
-    const ends = [-6.0, 84.0, 178.0, 272.0, 366.0];
-    for (var i = 0; i < 4; i++) {
-      final a = Offset(ends[i], 6), b = Offset(ends[i + 1], 6), low = Offset((a.dx + b.dx) / 2, 38);
+    // Past both sides, for when the scene is wider than the room
+    for (var i = -3; i < 7; i++) {
+      final a = Offset(-6 + 93.0 * i, 6), b = a + const Offset(93, 0), low = Offset((a.dx + b.dx) / 2, 38);
       _c.drawPath(
         Path()
           ..moveTo(a.dx, a.dy)
@@ -433,142 +430,161 @@ class RoomPainter extends CustomPainter {
       ..drawOval(r.deflate(13), _fill(_shade));
   }
 
-  // The character
-  void _chair(Pose p) {
-    _box(140, 196, 80, 90, r: 16, fill: _shade);
-    _box(150, 206, 60, 70, r: 11, line: 1.3);
-    // Legs of the chair, then hers
-    for (final x in [146.0, 210.0]) {
-      _line(x, 300, x - (180 - x) * .12, 384, 3);
-    }
-    for (final (x, side) in [(167.0, -1.0), (193.0, 1.0)]) {
-      _tube([Offset(x, 300), Offset(x + side * 2, 372)], 13, paper);
-      final f = x + side * 2;
-      _shape(
-        Path()
-          ..moveTo(f - 7.5, 362)
-          ..lineTo(f + 7.5, 362)
-          ..quadraticBezierTo(f + 8 + side * 3, 380, f + side * 3, 381)
-          ..quadraticBezierTo(f - 8 + side * 3, 380, f - 7.5, 362)
-          ..close(),
-        const Color(0xFF55524E),
-        1.7,
-      );
-    }
-  }
-
-  void _tube(List<Offset> pts, double w, Color fill) {
-    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-    if (pts.length == 3) {
-      // Round the elbow
-      final a = Offset.lerp(pts[1], pts[0], .3)!, b = Offset.lerp(pts[1], pts[2], .3)!;
-      path
-        ..lineTo(a.dx, a.dy)
-        ..quadraticBezierTo(pts[1].dx, pts[1].dy, b.dx, b.dy);
-    }
-    path.lineTo(pts.last.dx, pts.last.dy);
-    _c
-      ..drawPath(path, _ink(w + 4))
-      ..drawPath(path, _ink(w)..color = fill);
-  }
+  // The companion, a round little ghost
+  static const _white = Color(0xFFFFFFFF);
 
   bool get _hoodie => _has('outfit_hoodie');
   bool get _cardigan => _has('outfit_cardigan');
-  Color get _sleeve => _hoodie
-      ? const Color(0xFFD2CFC9)
-      : _cardigan
-      ? const Color(0xFF8F8B85)
-      : _shade;
 
-  void _torso(Pose p) {
-    final o = p.body + Offset(0, .8 * sin(_t * 1.6));
-    final wide = _hoodie ? 5.0 : 0.0;
-    final cx = 180 + o.dx, top = 210 + o.dy;
-    if (_hoodie) {
-      _shape(
-        Path()
-          ..moveTo(cx - 32, top + 8)
-          ..quadraticBezierTo(cx - 36, top - 22, cx, top - 22)
-          ..quadraticBezierTo(cx + 36, top - 22, cx + 32, top + 8)
-          ..close(),
-        _mid,
-      );
+  /// It floats, so there is only a shadow below.
+  void _shadow(Pose p) =>
+      _c.drawOval(Rect.fromCenter(center: const Offset(180, 376), width: 116 + p.body.dy, height: 12), _fill(_mid));
+
+  /// A point on the ghost, given from between its eyes. The top follows the
+  /// head, and sinking makes it wider, so that it squashes like dough.
+  Offset _on(Pose p, double x, double y) {
+    final a = p.tilt, dx = x * _wide(p), dy = y - 67;
+    return Offset(180, 260 + .8 * sin(_t * 1.6)) +
+        p.head +
+        p.body +
+        Offset(dx * cos(a) - dy * sin(a), dx * sin(a) + dy * cos(a));
+  }
+
+  double _wide(Pose p) => 1 + p.head.dy * .004;
+
+  /// Head and body in one, down to a wavy edge at [hem].
+  Path _ghostPath(Pose p, double hem) {
+    final top = _on(p, 0, -25), cx = 180 + p.body.dx, y = hem + p.body.dy;
+    final path = Path()..moveTo(top.dx, top.dy);
+    void curve(Offset a, Offset b, Offset c) => path.cubicTo(a.dx, a.dy, b.dx, b.dy, c.dx, c.dy);
+    curve(_on(p, 46, -25), _on(p, 70, 3), _on(p, 72, 43));
+    curve(_on(p, 73, 56), Offset(cx + 74, y - 24), Offset(cx + 74, y));
+    // The edge, which ripples a little
+    for (var i = 0; i < 4; i++) {
+      final from = cx + 74 - 37 * i;
+      path.quadraticBezierTo(from - 18.5, y + 15 + 2.5 * sin(_t * 1.4 + i * 1.5), from - 37, y);
     }
-    _box(cx - 8, top - 16, 16, 22, r: 5, line: 1.7);
-    final body = Path()
-      ..moveTo(cx - 12, top)
-      ..quadraticBezierTo(cx - 34 - wide, top + 3, cx - 39 - wide, top + 20)
-      ..lineTo(cx - 36 - wide, 290)
-      ..lineTo(cx + 36 + wide, 290)
-      ..lineTo(cx + 39 + wide, top + 20)
-      ..quadraticBezierTo(cx + 34 + wide, top + 3, cx + 12, top)
-      ..quadraticBezierTo(cx, top + 9, cx - 12, top)
-      ..close();
-    _shape(body, _sleeve);
+    curve(Offset(cx - 74, y - 24), _on(p, -73, 56), _on(p, -72, 43));
+    curve(_on(p, -70, 3), _on(p, -46, -25), top);
+    return path..close();
+  }
+
+  void _ghost(Pose p, {double hem = 334}) {
+    final body = _ghostPath(p, hem);
+    _c.drawPath(body, _fill(_white));
+    if (_hoodie || _cardigan) {
+      _c
+        ..save()
+        ..clipPath(body);
+      _clothes(p);
+      _c.restore();
+    }
+    _c.drawPath(body, _ink(2.4));
+    final origin = _on(p, 0, 0);
+    _c
+      ..save()
+      ..translate(origin.dx, origin.dy)
+      ..rotate(p.tilt);
+    _features(p);
+    if (_has('hair_bun')) _bun();
+    if (_has('bow_pink') || _has('bow_black')) {
+      for (final side in [-1.0, 1.0]) {
+        _bow(Offset(side * 52 * _wide(p), -7), side * .66, _has('bow_pink') ? bowPink : const Color(0xFF55524E));
+      }
+    } else if (_has('bow_big')) {
+      _bow(const Offset(0, -26), 0, bowPink, 1.5);
+    }
+    _c.restore();
+  }
+
+  /// What it wears, drawn within the outline of the body.
+  void _clothes(Pose p) {
+    final low = (_hoodie ? 322.0 : 316.0) + p.body.dy;
+    final left = _on(p, -84, 24), right = _on(p, 84, 24), dip = _on(p, 0, 42);
+    _shape(
+      Path()
+        ..moveTo(left.dx, left.dy)
+        ..quadraticBezierTo(dip.dx, dip.dy, right.dx, right.dy)
+        ..lineTo(280, low)
+        ..lineTo(80, low)
+        ..close(),
+      _hoodie ? const Color(0xFFD2CFC9) : const Color(0xFF8F8B85),
+    );
+    final neck = Offset.lerp(Offset.lerp(left, right, .5), dip, .5)!;
     if (_cardigan) {
       _shape(
         Path()
-          ..moveTo(cx - 12, top + 1)
-          ..quadraticBezierTo(cx, top + 9, cx + 12, top + 1)
-          ..lineTo(cx + 9, 290)
-          ..lineTo(cx - 9, 290)
-          ..close(),
-        paper,
+          ..moveTo(neck.dx - 22, neck.dy - 3)
+          ..quadraticBezierTo(neck.dx - 6, neck.dy + 12, neck.dx - 7, low + 2)
+          ..lineTo(neck.dx + 7, low + 2)
+          ..quadraticBezierTo(neck.dx + 6, neck.dy + 12, neck.dx + 22, neck.dy - 3),
+        _white,
         1.6,
       );
-      for (var i = 0; i < 3; i++) {
-        _c.drawCircle(Offset(cx + 14, top + 24 + i * 14), 2, _fill(ink));
+      for (final y in [14.0, 26.0]) {
+        _c.drawCircle(Offset(neck.dx + 15, neck.dy + y), 2.2, _fill(ink));
       }
-    } else if (_hoodie) {
-      _line(cx - 7, top + 7, cx - 8, top + 27, 1.5);
-      _line(cx + 7, top + 7, cx + 8, top + 25, 1.5);
     } else {
-      _c.drawPath(
-        Path()
-          ..moveTo(cx - 15, top + 2)
-          ..quadraticBezierTo(cx, top + 15, cx + 15, top + 2),
-        _ink(1.3),
-      );
+      // The hood, lying around the neck, and its strings
+      final hood = Path()
+        ..moveTo(left.dx, left.dy)
+        ..quadraticBezierTo(dip.dx, dip.dy, right.dx, right.dy);
+      _c
+        ..drawPath(hood, _ink(14))
+        ..drawPath(hood, _ink(10)..color = _mid);
+      _line(neck.dx - 8, neck.dy + 7, neck.dx - 9, neck.dy + 22, 1.7);
+      _line(neck.dx + 8, neck.dy + 7, neck.dx + 9, neck.dy + 19, 1.7);
     }
   }
 
-  void _arms(Pose p) {
-    final o = p.body + Offset(0, .8 * sin(_t * 1.6));
-    final wide = _hoodie ? 3.0 : 0.0;
-    _arm(Offset(213 + wide, 225) + o, p.freeHand, 1);
-    _arm(Offset(147 - wide, 225) + o, p.penHand, -1);
-    if (p.pen > .5) {
-      _pen(p.penHand, p.penAngle);
-      _hand(p.penHand);
-    }
-  }
-
-  void _arm(Offset shoulder, Offset hand, double side) {
-    const upper = 44.0, lower = 42.0;
-    final d = hand - shoulder;
-    final reach = d.distance.clamp(12.0, upper + lower - .5);
-    final target = shoulder + d / max(d.distance, .01) * reach;
-    final a = acos(((upper * upper + reach * reach - lower * lower) / (2 * upper * reach)).clamp(-1.0, 1.0));
-    final bend = d.dy < -20 ? -side : side;
-    final elbow = shoulder + Offset.fromDirection(d.direction - bend * a, upper);
-    final wrist = Offset.lerp(elbow, target, .84)!;
-    _tube([shoulder, elbow, wrist], _hoodie ? 21 : 17, _sleeve);
-    // The cuff
-    final along = Offset.fromDirection((target - elbow).direction, 1), across = Offset(-along.dy, along.dx);
-    final cuff = wrist - along * 3, half = _hoodie ? 9.5 : 7.5;
-    _c.drawLine(cuff - across * half, cuff + across * half, _ink(1.3));
-    _hand(target);
-  }
-
-  void _hand(Offset at) => _c
-    ..drawCircle(at, 7.2, _fill(paper))
-    ..drawCircle(at, 7.2, _ink(1.8));
-
-  void _pen(Offset at, double angle) {
+  void _bow(Offset at, double turn, Color fill, [double scale = 1]) {
     _c
       ..save()
       ..translate(at.dx, at.dy)
-      ..rotate(angle);
+      ..rotate(turn + .03 * sin(_t * 1.6))
+      ..scale(scale);
+    for (final s in [-1.0, 1.0]) {
+      _shape(
+        Path()
+          ..moveTo(0, 0)
+          ..cubicTo(s * 6, -9, s * 15, -13, s * 17, -9)
+          ..quadraticBezierTo(s * 20, 0, s * 17, 8)
+          ..cubicTo(s * 15, 11, s * 6, 7, 0, 0)
+          ..close(),
+        fill,
+        2 / scale,
+      );
+    }
+    _c
+      ..drawCircle(Offset.zero, 4.4, _fill(fill))
+      ..drawCircle(Offset.zero, 4.4, _ink(1.9 / scale));
+    _c.restore();
+  }
+
+  void _bun() {
+    const at = Offset(0, -38);
+    _c
+      ..drawCircle(at, 15, _fill(const Color(0xFF2E2C2B)))
+      ..drawArc(Rect.fromCircle(center: at, radius: 9), 3.4, 2.2, false, _ink(1.2)..color = const Color(0xFF77746F));
+    _shape(
+      Path()..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: const Offset(0, -26), width: 24, height: 7),
+          const Radius.circular(3.5),
+        ),
+      ),
+      _mid,
+      1.8,
+    );
+  }
+
+  /// The pen floats while in use, and otherwise lies beside the book.
+  void _pen(Pose p) {
+    final at = Offset.lerp(const Offset(246, 292), p.penAt, p.pen)!;
+    _c
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(1.2 + (p.penAngle - 1.2) * p.pen);
     _box(-2.4, -26, 4.8, 34, r: 1.5, fill: const Color(0xFF55524E), line: 1.4);
     _shape(
       Path()
@@ -582,107 +598,11 @@ class RoomPainter extends CustomPainter {
     _c.restore();
   }
 
-  void _head(Pose p) {
-    const hair = Color(0xFF2E2C2B);
-    final shine = _ink(1.2)..color = const Color(0xFF77746F);
-    final bun = _has('hair_bun');
-    _c
-      ..save()
-      ..translate(180 + p.head.dx + p.body.dx, 200 + p.head.dy + p.body.dy * .5)
-      ..rotate(p.tilt)
-      ..translate(0, -40);
-    final l = p.look;
-    // Hair behind the face
-    if (bun) {
-      _c
-        ..drawCircle(Offset(-l.dx * .3, -52), 17, _fill(hair))
-        ..drawArc(Rect.fromCircle(center: Offset(-l.dx * .3, -52), radius: 10), 3.4, 2.2, false, shine)
-        ..drawOval(const Rect.fromLTRB(-43, -47, 43, 24), _fill(hair));
-    } else {
-      _c.drawPath(
-        Path()
-          ..moveTo(0, -48)
-          ..cubicTo(-46, -49, -48, -8, -46, 18)
-          ..quadraticBezierTo(-46, 46, -33, 53)
-          ..quadraticBezierTo(0, 44, 33, 53)
-          ..quadraticBezierTo(46, 46, 46, 18)
-          ..cubicTo(48, -8, 46, -49, 0, -48),
-        _fill(hair),
-      );
-    }
-    // Face
-    final face = Path()
-      ..moveTo(-34, -10)
-      ..quadraticBezierTo(-36, 18, -18, 31)
-      ..quadraticBezierTo(0, 42, 18, 31)
-      ..quadraticBezierTo(36, 18, 34, -10)
-      ..quadraticBezierTo(20, -38, 0, -38)
-      ..quadraticBezierTo(-20, -38, -34, -10)
-      ..close();
-    if (bun) {
-      for (final x in [-35.0, 35.0]) {
-        _c
-          ..drawOval(Rect.fromCenter(center: Offset(x, 6), width: 11, height: 15), _fill(paper))
-          ..drawOval(Rect.fromCenter(center: Offset(x, 6), width: 11, height: 15), _ink(1.7));
-      }
-    }
-    _shape(face);
-    _c
-      ..save()
-      ..clipPath(face);
-    _features(p);
-    _c.restore();
-    // Fringe, parted to one side, and strands beside the cheeks
-    final part = 10 + l.dx * .6;
-    _c.drawPath(
-      Path()
-        ..moveTo(part, -47)
-        ..cubicTo(-34, -52, -44, -22, -39, 4)
-        ..quadraticBezierTo(-32, -4, -30, -12)
-        ..quadraticBezierTo(-16, -8, -8 + l.dx * .3, -16)
-        ..quadraticBezierTo(4, -12, part, -24)
-        ..quadraticBezierTo(18, -12, 30, -12)
-        ..quadraticBezierTo(33, -3, 39, 4)
-        ..cubicTo(44, -22, 36, -52, part, -47),
-      _fill(hair),
-    );
-    if (!bun) {
-      for (final s in [-1.0, 1.0]) {
-        _c.drawPath(
-          Path()
-            ..moveTo(39 * s, -6)
-            ..quadraticBezierTo(30 * s, 14, 35 * s, 38)
-            ..lineTo(44 * s, 34)
-            ..quadraticBezierTo(47 * s, 10, 39 * s, -6),
-          _fill(hair),
-        );
-      }
-    }
-    for (final (x, y, dx) in [(-20.0, -38.0, -10.0), (-8.0, -41.0, -12.0), (24.0, -38.0, 7.0)]) {
-      _c.drawPath(
-        Path()
-          ..moveTo(x, y)
-          ..quadraticBezierTo(x + dx * .9, y + 8, x + dx, y + 19),
-        shine,
-      );
-    }
-    _c.restore();
-  }
-
+  /// The face, drawn around the middle of its eyes.
   void _features(Pose p) {
-    final l = p.look;
-    final y = 8 + l.dy * .55;
+    final l = p.look, y = l.dy * .5;
     for (final s in [-1.0, 1.0]) {
-      final x = s * 15.5 + l.dx * .75;
-      // Cheeks
-      _c.drawOval(Rect.fromCenter(center: Offset(x + s * 5, y + 11), width: 13, height: 7), _fill(accentSoft));
-      // Brows
-      _c.drawPath(
-        Path()
-          ..moveTo(x - 5.5, y - 12)
-          ..quadraticBezierTo(x, y - 15, x + 5.5, y - 12),
-        _ink(1.4),
-      );
+      final x = s * 19 + l.dx * .8;
       if (p.lids > .8) {
         // Closed: curved up when happy, down when asleep
         final up = p.smile > .6;
@@ -690,31 +610,20 @@ class RoomPainter extends CustomPainter {
           Path()
             ..moveTo(x - 6, y + (up ? 2 : 0))
             ..quadraticBezierTo(x, y + (up ? -6 : 5), x + 6, y + (up ? 2 : 0)),
-          _ink(2.2),
+          _ink(2.4),
         );
       } else {
-        final open = 1 - p.lids * .55;
-        final eye = Rect.fromCenter(center: Offset(x, y + 1), width: 8.5, height: 11.5 * open);
-        _c
-          ..drawOval(eye, _fill(ink))
-          ..drawCircle(Offset(x + 1.6 + l.dx * .05, y - 1.5 * open), 1.7 * open, _fill(paper))
-          ..drawPath(
-            Path()
-              ..moveTo(x - 6.5, eye.top + 2)
-              ..quadraticBezierTo(x, eye.top - 2.5, x + 6.5, eye.top + 2),
-            _ink(1.9),
-          );
+        _c.drawOval(Rect.fromCenter(center: Offset(x, y), width: 6.6, height: 11 * (1 - p.lids * .35)), _fill(ink));
       }
     }
     if (_has('glasses')) {
       for (final s in [-1.0, 1.0]) {
-        _c.drawOval(Rect.fromCenter(center: Offset(s * 15.5 + l.dx * .75, y + 1), width: 23, height: 21), _ink(1.7));
-        _line(s * 27 + l.dx * .75, y - 1, s * 37, y - 4, 1.5);
+        _c.drawCircle(Offset(s * 19 + l.dx * .8, y), 13, _ink(1.9));
+        _line(s * 32 + l.dx * .8, y - 1, s * 42 + l.dx * .8, y - 3, 1.7);
       }
-      _line(-4 + l.dx * .75, y, 4 + l.dx * .75, y, 1.6);
+      _line(-6 + l.dx * .8, y - 1, 6 + l.dx * .8, y - 1, 1.8);
     }
-    final mx = l.dx * .8, my = y + 15;
-    _c.drawLine(Offset(mx - 1, y + 7.5), Offset(mx + 1, y + 8.5), _ink(1.4));
+    final mx = l.dx * .9, my = y + 9;
     if (p.smile > .9) {
       _shape(
         Path()
@@ -722,14 +631,14 @@ class RoomPainter extends CustomPainter {
           ..quadraticBezierTo(mx, my + 12, mx + 6, my - 1)
           ..close(),
         accentSoft,
-        1.7,
+        1.8,
       );
     } else {
       _c.drawPath(
         Path()
           ..moveTo(mx - 5, my)
-          ..quadraticBezierTo(mx, my + 7 * p.smile, mx + 5, my),
-        _ink(1.8),
+          ..quadraticBezierTo(mx, my + 8 * p.smile, mx + 5, my),
+        _ink(2),
       );
     }
   }
@@ -753,7 +662,7 @@ class RoomPainter extends CustomPainter {
     }
   }
 
-  void _deskThings(Pose p) {
+  void _deskThings() {
     if (_has('books')) {
       for (final (i, (w, c)) in [(58.0, _mid), (50.0, paper), (54.0, const Color(0xFF55524E))].indexed) {
         final y = 281.0 - i * 10;
@@ -786,7 +695,6 @@ class RoomPainter extends CustomPainter {
       _line(99, 261, 119, 261, 1.1);
       _c.drawCircle(const Offset(109, 270), 2.6, _fill(accentSoft));
     }
-    if (p.cup <= .5) _cup(const Offset(262, 274));
   }
 
   void _cup(Offset at, {bool held = false}) {
@@ -924,14 +832,6 @@ class RoomPainter extends CustomPainter {
         paper,
         1.5,
       );
-    }
-    if (p.pen <= .5) {
-      _c
-        ..save()
-        ..translate(246, 293);
-      _c.rotate(1.2);
-      _pen(Offset.zero, 0);
-      _c.restore();
     }
   }
 

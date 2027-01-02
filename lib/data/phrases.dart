@@ -65,9 +65,15 @@ const builtInPhrases = [
   Phrase(Moment.breakTime, '45 minutes! Look at something far away and rest your eyes.'),
 ];
 
-/// Picks something to say. Her own phrases join in everywhere except the break
-/// prompt, which always has to suggest a break.
+/// Picks something to say. Once she has written her own lines, they are said
+/// about half the time, except in the break prompt, which always has to suggest
+/// a break.
 String pickPhrase(Moment moment, {Mood? mood, List<String> own = const [], String? last, Random? random}) {
+  final r = random ?? Random();
+  if (own.isNotEmpty && moment != Moment.breakTime && r.nextBool()) {
+    final others = own.where((t) => t != last).toList();
+    if (others.isNotEmpty) return others[r.nextInt(others.length)];
+  }
   final fits = builtInPhrases.where((p) => p.moment == moment);
   final options = [
     for (final p in fits)
@@ -76,9 +82,8 @@ String pickPhrase(Moment moment, {Mood? mood, List<String> own = const [], Strin
         // Phrases written for today's mood come up three times as often.
         if (p.moods != null) ...[p.text, p.text],
       ],
-    if (moment != Moment.breakTime) ...own,
   ];
   final fresh = options.where((t) => t != last).toList();
   final from = fresh.isEmpty ? options : fresh;
-  return from[(random ?? Random()).nextInt(from.length)];
+  return from[r.nextInt(from.length)];
 }

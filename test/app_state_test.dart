@@ -140,6 +140,32 @@ void main() {
     expect(b.app.room, isNot(contains('glasses')));
   });
 
+  test('window views are free, and one bought earlier is paid back once', () async {
+    b.time = DateTime(2027, 1, 4, 8);
+    await b.app.start();
+    await b.pass(const Duration(minutes: 170));
+    await b.app.stop();
+    final before = b.app.points;
+    expect(await b.db.buy(const ShopItem('view_rain', 'Rainy window', Slot.view, 120), b.time), isTrue);
+    for (var i = 0; i < 2; i++) {
+      b.app.dispose();
+      b = await Bench.open(db: b.db, at: b.time);
+      expect(b.app.points, before);
+    }
+    await b.app.place(itemById('view_stars'));
+    expect(b.app.room, contains('view_stars'));
+    expect(b.app.room, isNot(contains('view_clear')));
+    expect(b.app.points, before);
+  });
+
+  test('a room saved before bows existed starts without one', () async {
+    await b.db.setSetting('room', '["view_rain","layout_bed","lamp_classic","outfit_sweater","hair_down"]');
+    b.app.dispose();
+    b = await Bench.open(db: b.db, at: b.time);
+    expect(b.app.room, containsAll(['view_rain', 'bow_none']));
+    expect(b.app.room.length, 6);
+  });
+
   test('deleting a subject keeps its tasks', () async {
     final math = b.app.subjects.first;
     await b.db.addTask('2027-01-04', 'Algebra', math.id);
@@ -177,6 +203,14 @@ void main() {
         }
       }
     }
+  });
+
+  test('own lines are said about half the time', () {
+    final r = Random(2);
+    final said = [
+      for (var i = 0; i < 400; i++) pickPhrase(Moment.start, own: ['Mine', 'Mine too'], random: r),
+    ];
+    expect(said.where((t) => t.startsWith('Mine')).length, inInclusiveRange(160, 240));
   });
 
   test('shop ids are unique, and each single slot starts with one item', () {

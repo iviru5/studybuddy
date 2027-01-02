@@ -70,14 +70,15 @@ class AppState extends ChangeNotifier {
     );
     subjects = await db.subjects();
     phrases = await db.phrases();
+    await db.refundFreed(now());
     points = await db.balance();
     owned = await db.unlocked();
     final saved = s['room'];
     if (saved != null) {
-      room = {
+      room = withEverySlot({
         for (final id in jsonDecode(saved) as List)
           if (shopItems.any((i) => i.id == id) && owned.contains(id)) id as String,
-      };
+      });
     }
     subjectId = int.tryParse(s['timer_subject'] ?? '');
     if (!subjects.any((x) => x.id == subjectId)) subjectId = null;

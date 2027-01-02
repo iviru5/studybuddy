@@ -1,12 +1,15 @@
 # Study Buddy
 
-A cozy study timer for Android. A companion drawn in ink works at her desk while you work at yours, rests when you pause, and asks you to take a break after 45 minutes. Study time and finished tasks earn points to decorate the room.
+A cozy study timer for Android. A little ghost drawn in ink works at its desk while you work at yours, rests when you pause, and asks you to take a break after 45 minutes. Study time and finished tasks earn points to decorate the room and buy bows for the ghost. The app works upright and sideways.
 
 <p>
 <img src="docs/screens/2-studying.png" width="200" alt="The main screen with the timer running and the companion writing">
 <img src="docs/screens/3-tasks.png" width="200" alt="The task list over the main screen, with the timer still in view">
 <img src="docs/screens/4-break.png" width="200" alt="The companion suggesting a break after 45 minutes">
-<img src="docs/screens/7-room.png" width="200" alt="The room shop, trying on the starry night view">
+<img src="docs/screens/7-room.png" width="200" alt="The room shop, trying on a big bow">
+</p>
+<p>
+<img src="docs/screens/9-sideways.png" width="500" alt="The main screen with the phone held sideways">
 </p>
 
 ## Install it on a phone

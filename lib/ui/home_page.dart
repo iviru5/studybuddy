@@ -29,7 +29,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final _timerKey = GlobalKey();
+  final _timerKey = GlobalKey(), _scene = GlobalKey();
   bool _moodShown = false;
   AppState get app => widget.app;
 
@@ -55,11 +55,15 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  bool get _wide => MediaQuery.orientationOf(context) == Orientation.landscape;
+
   void _openTasks() {
-    // The sheet stops just below the timer, so that it stays in sight.
+    // The sheet stops just below the timer, or beside it, so that it stays in sight.
     final box = _timerKey.currentContext!.findRenderObject()! as RenderBox;
-    final below = box.localToGlobal(Offset(0, box.size.height)).dy;
-    showTaskSheet(context, app, maxTop: below + 8);
+    final scene = _scene.currentContext!.findRenderObject()! as RenderBox;
+    _wide
+        ? showTaskSheet(context, app, maxTop: 12, maxWidth: scene.localToGlobal(Offset(scene.size.width, 0)).dx)
+        : showTaskSheet(context, app, maxTop: box.localToGlobal(Offset(0, box.size.height)).dy + 8);
   }
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -71,17 +75,40 @@ class _HomePageState extends State<HomePage> {
       resizeToAvoidBottomInset: false,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            _topBar(context),
-            KeyedSubtree(key: _timerKey, child: _timerFace(context)),
-            Expanded(child: _companion()),
-            _controls(context),
-          ],
-        ),
+        child: _wide
+            ? Row(
+                children: [
+                  Expanded(flex: 11, child: _companion()),
+                  const VerticalDivider(width: 1.6, color: ink, thickness: 1.6),
+                  Expanded(
+                    flex: 9,
+                    child: Column(
+                      children: [
+                        _topBar(context),
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(fit: BoxFit.scaleDown, child: _face()),
+                          ),
+                        ),
+                        _controls(context),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  _topBar(context),
+                  _face(),
+                  Expanded(child: _companion()),
+                  _controls(context),
+                ],
+              ),
       ),
     ),
   );
+
+  Widget _face() => KeyedSubtree(key: _timerKey, child: _timerFace(context));
 
   Widget _topBar(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 6, 8, 0),
@@ -166,7 +193,7 @@ class _HomePageState extends State<HomePage> {
     children: [
       Positioned.fill(
         top: 34,
-        child: StudyScene(companion: app.companion, room: app.room),
+        child: StudyScene(key: _scene, companion: app.companion, room: app.room),
       ),
       Align(
         alignment: Alignment.topCenter,
@@ -184,11 +211,11 @@ class _HomePageState extends State<HomePage> {
   Widget _controls(BuildContext context) {
     final phase = app.timer.phase;
     return Container(
-      color: floor,
+      color: _wide ? paper : floor,
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
       child: Row(
         children: [
-          const SizedBox(width: 68),
+          SizedBox(width: _wide ? 0 : 68),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,

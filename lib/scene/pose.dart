@@ -4,7 +4,8 @@ import 'dart:ui';
 import '../logic/app_state.dart';
 
 /// Where every moving part of the character is. Two poses can be blended, so
-/// each action only has to describe its own look.
+/// each action only has to describe its own look. The ghost has no hands: its
+/// pen and cup float.
 class Pose {
   const Pose({
     this.head = const Offset(0, 0),
@@ -13,15 +14,15 @@ class Pose {
     this.lids = 0,
     this.smile = .5,
     this.body = const Offset(0, 0),
-    this.penHand = const Offset(150, 279),
-    this.freeHand = const Offset(216, 279),
+    this.penAt = const Offset(150, 266),
     this.pen = 1,
-    this.penAngle = -.5,
+    this.penAngle = .42,
     this.cup = 0,
     this.page = 0,
   });
 
-  /// Moves of the head, and how far the face turns toward [look].
+  /// Moves of the top of the ghost, which squashes as it sinks, and how far the
+  /// face turns toward [look].
   final Offset head;
   final double tilt;
   final Offset look;
@@ -29,13 +30,16 @@ class Pose {
   /// 0 eyes open, 1 closed.
   final double lids;
   final double smile;
-  final Offset body;
-  final Offset penHand;
-  final Offset freeHand;
 
-  /// 1 holding the pen, 0 pen on the desk. The same goes for [cup].
+  /// Moves of the whole ghost.
+  final Offset body;
+
+  /// Where the pen floats when [pen] is 1. At 0 it lies on the desk.
+  final Offset penAt;
   final double pen;
   final double penAngle;
+
+  /// 0 on the desk, 1 at the mouth.
   final double cup;
 
   /// How far a page has turned, 0 to 1.
@@ -51,8 +55,7 @@ class Pose {
       lids: d(a.lids, b.lids),
       smile: d(a.smile, b.smile),
       body: o(a.body, b.body),
-      penHand: o(a.penHand, b.penHand),
-      freeHand: o(a.freeHand, b.freeHand),
+      penAt: o(a.penAt, b.penAt),
       pen: d(a.pen, b.pen),
       penAngle: d(a.penAngle, b.penAngle),
       cup: d(a.cup, b.cup),
@@ -68,111 +71,69 @@ Pose _write(double t) {
   final line = (t % 3.2) / 3.2;
   final across = line < .88 ? line / .88 : 1 - (line - .88) / .12;
   return Pose(
-    head: Offset(-2 + 3 * across, 7 + sin(t * .9)),
-    tilt: -.05 + .02 * sin(t * .7),
-    look: Offset(-5 + 5 * across, 10),
+    head: Offset(-2 + 3 * across, 4 + sin(t * .9)),
+    tilt: -.03 + .02 * sin(t * .7),
+    look: Offset(-5 + 5 * across, 8),
     lids: .45,
     smile: .35,
-    penHand: Offset(140 + 30 * across + 1.5 * sin(t * 17), 279 + 2 * sin(t * 13)),
-    penAngle: -.5 + .1 * sin(t * 15),
+    penAt: Offset(136 + 32 * across + 1.5 * sin(t * 17), 266 + 2 * sin(t * 13)),
+    penAngle: .42 + .07 * sin(t * 15),
   );
 }
 
 Pose _flip(double t) {
   final p = (t / 1.5).clamp(0.0, 1.0);
   return Pose(
-    head: const Offset(3, 6),
-    tilt: .04,
-    look: Offset(8 - 14 * p, 9),
+    head: const Offset(2, 4),
+    tilt: .03,
+    look: Offset(8 - 14 * p, 8),
     lids: .4,
-    penHand: const Offset(134, 282),
-    freeHand: Offset(224 - 62 * p, 278 - 30 * sin(pi * p)),
+    penAt: const Offset(118, 256),
+    penAngle: .2,
     page: p,
   );
 }
 
+/// The pen floats up and taps the side of the head.
 Pose _think(double t) => Pose(
-  head: Offset(3, 1 + sin(t * 1.2)),
-  tilt: .1,
-  look: Offset(7 + 2 * sin(t * .8), -6),
+  head: Offset(3, sin(t * 1.2)),
+  tilt: .07,
+  look: Offset(7 + 2 * sin(t * .8), -5),
   smile: .1,
-  penHand: Offset(157, 203 + 3 * max(0, sin(t * 7))),
-  penAngle: .5 + .15 * max(0, sin(t * 7)),
-  freeHand: const Offset(200, 278),
+  penAt: Offset(97 + 4 * max(0, sin(t * 7)), 212 + 2 * sin(t * 1.5)),
+  penAngle: -.5 + .2 * max(0, sin(t * 7)),
 );
 
 Pose _stretch(double t) {
   final up = sin(pi * (t / 4).clamp(0.0, 1.0));
-  return Pose(
-    head: Offset(0, -2 * up),
-    tilt: .08 * sin(t * 1.5),
-    lids: up > .3 ? 1 : up * 3,
-    smile: .8,
-    body: Offset(0, -5 * up),
-    penHand: Offset(150 - 42 * up, 279 - 140 * up),
-    freeHand: Offset(216 + 36 * up, 279 - 140 * up),
-    pen: 0,
-  );
+  return Pose(head: Offset(0, -14 * up), tilt: .07 * up * sin(t * 2.4), lids: up > .3 ? 1 : up * 3, smile: .8, pen: 0);
 }
 
-Pose _rest(double t) => Pose(
-  head: Offset(20, 64 + 1.5 * sin(t * 1.3)),
-  tilt: -.72,
-  lids: 1,
-  smile: .5,
-  body: const Offset(2, 32),
-  penHand: const Offset(208, 284),
-  freeHand: const Offset(150, 286),
-  pen: 0,
-);
+Pose _rest(double t) => Pose(head: Offset(4, 30 + 2 * sin(t * 1.3)), tilt: -.1, lids: 1, smile: .5, pen: 0);
 
 Pose _sip(double t) {
   final up = sin(pi * (t / 5).clamp(0.0, 1.0)).clamp(0.0, .8) / .8;
-  return Pose(
-    head: Offset(0, -1 * up),
-    tilt: .06 * up,
-    look: const Offset(3, 2),
-    lids: up > .8 ? 1 : 0,
-    penHand: const Offset(150, 282),
-    freeHand: Offset(258 - 58 * up, 276 - 78 * up),
-    pen: 0,
-    cup: 1,
-  );
+  return Pose(tilt: -.04 * up, look: const Offset(3, 2), lids: up > .8 ? 1 : 0, pen: 0, cup: up);
 }
 
-Pose _window(double t) => Pose(
-  head: Offset(-5, 1 + sin(t)),
-  tilt: -.09,
-  look: const Offset(-13, -3),
-  lids: (t % 3.4) > 3.25 ? 1 : 0,
-  penHand: const Offset(150, 282),
-  freeHand: const Offset(206, 282),
-  pen: 0,
-);
+Pose _window(double t) =>
+    Pose(head: Offset(-5, 1 + sin(t)), tilt: -.06, look: const Offset(-13, -3), lids: (t % 3.4) > 3.25 ? 1 : 0, pen: 0);
 
+/// Little hops that die down.
 Pose _celebrate(double t) {
-  final p = _stretch(t);
+  final left = 1 - (t / 4).clamp(0.0, 1.0), hop = (sin(t * 5)).abs() * left;
   return Pose(
-    head: p.head,
-    tilt: p.tilt,
+    head: Offset(0, 5 * left - 12 * hop),
+    tilt: .06 * left * sin(t * 5),
     lids: 1,
     smile: 1,
-    body: p.body,
-    penHand: p.penHand,
-    freeHand: p.freeHand,
+    body: Offset(0, -12 * hop),
     pen: 1 - (t * 2).clamp(0, 1),
   );
 }
 
-Pose _idle(double t) => Pose(
-  head: Offset(0, sin(t * 1.2)),
-  tilt: .03 * sin(t * .6),
-  lids: (t % 4.1) > 3.95 ? 1 : 0,
-  smile: .8,
-  penHand: const Offset(152, 282),
-  freeHand: const Offset(208, 282),
-  pen: 0,
-);
+Pose _idle(double t) =>
+    Pose(head: Offset(0, sin(t * 1.2)), tilt: .02 * sin(t * .6), lids: (t % 4.1) > 3.95 ? 1 : 0, smile: .8, pen: 0);
 
 const Map<Companion, List<_Act>> _acts = {
   Companion.studying: [
