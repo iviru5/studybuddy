@@ -14,8 +14,8 @@ Rect _closeUp(ShopItem i) => switch (i.slot) {
   Slot.layout =>
     i.id == 'layout_loft' ? const Rect.fromLTWH(-20, 40, 200, 200) : const Rect.fromLTWH(-16, 150, 160, 160),
   Slot.lamp => const Rect.fromLTWH(246, 198, 100, 100),
-  Slot.outfit => const Rect.fromLTWH(115, 175, 130, 130),
-  Slot.hair || Slot.extras => const Rect.fromLTWH(120, 88, 120, 120),
+  Slot.outfit => const Rect.fromLTWH(98, 154, 164, 164),
+  Slot.bow || Slot.hair || Slot.extras => const Rect.fromLTWH(100, 126, 160, 160),
   Slot.desk || Slot.decor => switch (i.id) {
     'plant' => const Rect.fromLTWH(168, 0, 116, 116),
     'fairy_lights' => const Rect.fromLTWH(0, -10, 130, 130),
@@ -37,6 +37,7 @@ class ShopPage extends StatefulWidget {
 }
 
 class _ShopPageState extends State<ShopPage> {
+  final _scene = GlobalKey();
   ShopItem? _trying;
   AppState get app => widget.app;
 
@@ -68,40 +69,56 @@ class _ShopPageState extends State<ShopPage> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              flex: 5,
-              child: StudyScene(companion: Companion.idle, room: _shown),
-            ),
-            _offer(),
-            const Divider(height: 1, color: ink, thickness: 1.6),
-            Expanded(
-              flex: 6,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  for (final s in Slot.values) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                      child: Text(s.label, style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [for (final i in shopItems.where((i) => i.slot == s)) _card(i)],
+        child: OrientationBuilder(
+          builder: (context, way) {
+            final room = StudyScene(key: _scene, companion: Companion.idle, room: _shown);
+            return way == Orientation.portrait
+                ? Column(
+                    children: [
+                      Expanded(flex: 5, child: room),
+                      _offer(),
+                      const Divider(height: 1, color: ink, thickness: 1.6),
+                      Expanded(flex: 6, child: _items(context)),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Expanded(child: room),
+                            _offer(),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+                      const VerticalDivider(width: 1.6, color: ink, thickness: 1.6),
+                      Expanded(child: _items(context)),
+                    ],
+                  );
+          },
         ),
       ),
     ),
+  );
+
+  Widget _items(BuildContext context) => ListView(
+    padding: const EdgeInsets.only(bottom: 24),
+    children: [
+      for (final s in Slot.values.where((s) => s.inShop)) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Text(s.label, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final i in shopItems.where((i) => i.slot == s)) _card(i)],
+          ),
+        ),
+      ],
+    ],
   );
 
   Widget _offer() {
@@ -168,8 +185,7 @@ class _ShopPageState extends State<ShopPage> {
                       size: Size.infinite,
                       painter: RoomPainter(
                         room: starterRoom.contains(i.id) ? starterRoom : toggleItem(starterRoom, i),
-                        pose: () =>
-                            const Pose(penHand: Offset(152, 282), freeHand: Offset(208, 282), pen: 0, smile: .8),
+                        pose: () => const Pose(pen: 0, smile: .8),
                         view: _closeUp(i),
                       ),
                     ),

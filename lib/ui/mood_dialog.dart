@@ -11,7 +11,7 @@ Future<void> showMoodDialog(BuildContext context, AppState app) async {
     barrierColor: const Color(0x1F1A1A1A),
     builder: (context) => Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(14, 20, 14, 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,

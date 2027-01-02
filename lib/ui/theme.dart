@@ -12,6 +12,9 @@ const hairline = Color(0xFFCFCCC5);
 const accent = Color(0xFFD9A9A3);
 const accentSoft = Color(0xFFF0DAD6);
 
+/// The companion's bows and cheeks.
+const bowPink = Color(0xFFE9A9B0);
+
 const _font = 'KleeOne';
 
 ThemeData appTheme() {

@@ -171,9 +171,18 @@ class AppDatabase {
   }
 
   Future<Set<String>> unlocked() async => {
-    ...starterRoom,
+    for (final i in shopItems)
+      if (i.price == 0) i.id,
     for (final r in await _db.query('unlocked_items')) r['item_id']! as String,
   };
+
+  /// Gives back, once, the points spent on items that have become free.
+  Future<void> refundFreed(DateTime now) => _db.transaction((t) async {
+    for (final r in await t.query('points', where: "reason = 'shop'")) {
+      final id = r['ref']! as String;
+      if (shopItems.any((i) => i.id == id && i.price == 0)) await _earn(t, now, -(r['amount']! as int), 'refund', id);
+    }
+  });
 
   /// False when there aren't enough points.
   Future<bool> buy(ShopItem item, DateTime now) => _db.transaction((t) async {

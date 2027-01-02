@@ -62,6 +62,7 @@ class _TextDialogState extends State<_TextDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: Text(widget.title),
     titleTextStyle: Theme.of(context).textTheme.titleLarge,
     content: TextField(

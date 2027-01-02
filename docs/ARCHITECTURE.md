@@ -55,14 +55,16 @@ idle ──────────▶ running ◀────────▶ pa
 
 ## Animation
 
-`AppState.companion` says what she is doing: `studying`, `resting`, `finished` or `idle`. For each, `pose.dart` has a list of acts with a length in seconds:
+`AppState.companion` says what the ghost is doing: `studying`, `resting`, `finished` or `idle`. For each, `pose.dart` has a list of acts with a length in seconds:
 
 | State | Acts |
 |---|---|
-| `studying` | write, turn a page, write, think and tap the pen, write, stretch |
-| `resting` | head on the desk, sip a drink, look out of the window |
-| `finished` | smile, stretch and put the pen down, then wait |
+| `studying` | write, turn a page, write, think while the pen taps its head, write, stretch |
+| `resting` | sink down asleep, sip a drink, look out of the window |
+| `finished` | smile, hop and put the pen down, then wait |
 
-An act turns a time into a `Pose`: where the head, hands, pen and cup are. `poseAt` blends from one act to the next, and from whatever she was doing when the state changed. `RoomPainter` draws that pose with the items in the room. The scene holds still when the phone is set to reduce motion, and stops when it is off screen.
+An act turns a time into a `Pose`: where the head, pen and cup are. The ghost has no hands, so the pen and cup float. `poseAt` blends from one act to the next, and from whatever it was doing when the state changed. `RoomPainter` draws that pose with the items in the room. The scene holds still when the phone is set to reduce motion, and stops when it is off screen.
+
+A slot with `inShop: false`, such as the window view, is free and chosen in Settings. If an item that used to cost points becomes free, `refundFreed` gives those points back once.
 
 To add a shop item, add a line to `catalog.dart`, draw it in `room_painter.dart` where its `id` is checked, and give it a close-up in `shop_page.dart`.

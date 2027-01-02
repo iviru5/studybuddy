@@ -9,17 +9,38 @@ import 'settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// [maxTop] is how far up the sheet may reach, so the timer stays in view.
-Future<void> showTaskSheet(BuildContext context, AppState app, {required double maxTop}) => showModalBottomSheet<void>(
+/// [maxTop] and [maxWidth] are how far the sheet may reach, so the timer stays
+/// in view.
+Future<void> showTaskSheet(
+  BuildContext context,
+  AppState app, {
+  required double maxTop,
+  double maxWidth = double.infinity,
+}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   backgroundColor: Colors.transparent,
   barrierColor: Colors.transparent,
+  constraints: const BoxConstraints(),
   builder: (context) {
     final h = MediaQuery.sizeOf(context).height;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: max(h - maxTop, 260)),
-      child: SheetFrame(child: _TaskList(app)),
+    // Tapping beside a narrow sheet closes it, like tapping above it.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => Navigator.pop(context),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        heightFactor: 1,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: max(h - maxTop, 260), maxWidth: maxWidth),
+            child: SheetFrame(child: _TaskList(app)),
+          ),
+        ),
+      ),
     );
   },
 );
@@ -137,37 +158,40 @@ class _TaskListState extends State<_TaskList> {
   @override
   Widget build(BuildContext context) {
     final typing = _focus.hasFocus || _editing != null;
+    // A keyboard on a sideways phone leaves room for little else.
+    final tight = typing && MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom < 260;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: 'Day before',
-                onPressed: () => _go(addDays(_day, -1)),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Flexible(
-                child: TextButton(
-                  onPressed: _pickDay,
-                  child: Text(
-                    _dayName(context),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
+        if (!tight)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: 'Day before',
+                  onPressed: () => _go(addDays(_day, -1)),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Flexible(
+                  child: TextButton(
+                    onPressed: _pickDay,
+                    child: Text(
+                      _dayName(context),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Day after',
-                onPressed: () => _go(addDays(_day, 1)),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Day after',
+                  onPressed: () => _go(addDays(_day, 1)),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
           ),
-        ),
         Flexible(
           child: _tasks.isEmpty
               ? const Padding(
